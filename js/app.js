@@ -4,6 +4,7 @@ function h(tag,p,kids){var e=document.createElement(tag);p=p||{};
   Object.keys(p).forEach(function(k){var v=p[k];
     if(k==='text')e.textContent=v;else if(k==='class')e.className=v;
     else if(k==='on')Object.keys(v).forEach(function(ev){e.addEventListener(ev,v[ev])});
+    else if(typeof v==='boolean' && k in e)e[k]=v;
     else e.setAttribute(k,v)});
   (kids||[]).forEach(function(c){if(c)e.appendChild(typeof c==='string'?document.createTextNode(c):c)});return e}
 function field(l,id,a){return h('div',{},[h('label',{'for':id,text:l}),h('input',Object.assign({id:id},a||{}))])}
@@ -163,6 +164,112 @@ function adminPage(){
             roleTable.appendChild(table(['Name','Phone','Current role','Change role','Action'],rows));
           }
           roleSearch.addEventListener('input',function(){drawRoles(roleSearch.value);});drawRoles('');
+                    // Audit Log Viewer
+          st.appendChild(h('div',{'class':'admin-section-title'},[
+            h('h2',{text:'Audit Log'}),
+            h('p',{text:'Track administrator and staff activities.'})
+          ]));
+
+          var auditSearch=h('input',{
+  type:'search',
+  'class':'admin-search',
+  placeholder:'Search actions or staff members',
+  'aria-label':'Search audit records'
+});
+
+var auditFilter=h('select',{
+  'class':'admin-search',
+  'aria-label':'Filter audit actions'
+},[
+  h('option',{value:'all',text:'All activities'}),
+  h('option',{value:'donations',text:'Donation activities'}),
+  h('option',{value:'roles',text:'Role changes'})
+]);
+
+var auditTable=h('div');
+
+st.appendChild(auditSearch);
+st.appendChild(auditFilter);
+st.appendChild(auditTable);
+
+          var auditRecords=[];
+
+          function drawAudit(q){
+            q=(q||'').toLowerCase();
+
+            var selected=auditFilter.value;
+
+var filtered=auditRecords.filter(function(a){
+  var actor=a.profiles&&a.profiles.full_name||a.actor||'';
+
+  var matchesSearch=[actor,a.action,a.donation_id||'']
+    .join(' ').toLowerCase().indexOf(q)>=0;
+
+  var matchesFilter=
+    selected==='all' ||
+    (selected==='donations' &&
+      (a.action==='confirmed'||a.action==='rejected')) ||
+    (selected==='roles' &&
+      a.action.indexOf('role_changed_to_')===0);
+
+  return matchesSearch && matchesFilter;
+});
+            
+            auditTable.textContent='';
+
+            if(!filtered.length){
+              auditTable.appendChild(h('div',{
+                'class':'empty',
+                text:'No audit records found.'
+              }));
+              return;
+            }
+
+            function actionLabel(action){
+  var labels={
+    confirmed:'Donation Confirmed',
+    rejected:'Donation Rejected',
+    role_changed_to_member:'Changed Role to Member',
+    role_changed_to_finance:'Changed Role to Finance',
+    role_changed_to_admin:'Changed Role to Administrator'
+  };
+
+  return labels[action]||action;
+}
+
+auditTable.appendChild(table(
+  ['Date & Time','Staff member','Action','Donation ID'],
+  filtered.map(function(a){
+    return [
+      new Date(a.created_at).toLocaleString(),
+      a.profiles&&a.profiles.full_name||a.actor||'Unknown',
+      actionLabel(a.action),
+      a.donation_id||'-'
+    ];
+  })
+));
+          }
+
+          auditSearch.addEventListener('input',function(){
+            drawAudit(auditSearch.value);
+          });
+          auditFilter.addEventListener('change',function(){
+  drawAudit(auditSearch.value);
+});
+
+          sb.from('audit_log')
+            .select('id,actor,action,donation_id,created_at,profiles!audit_log_actor_fkey(full_name)')
+            .order('created_at',{ascending:false})
+            .limit(100)
+            .then(function(res){
+              if(res.error){
+                msg(notice,'Could not load audit log: '+res.error.message);
+                return;
+              }
+
+              auditRecords=res.data||[];
+              drawAudit(auditSearch.value);
+            });
         }
         // export action on finance section
         var exportBtn=h('button',{'class':'btn gold small',type:'button',text:'Export donations CSV',on:{click:exportCsv}});fv.insertBefore(exportBtn,finFilter);
