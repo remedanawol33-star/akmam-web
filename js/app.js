@@ -271,7 +271,7 @@ auditTable.appendChild(table(
               drawAudit(auditSearch.value);
             });
         }
-        // export action on finance section
+        
         var exportBtn=h('button',{'class':'btn gold small',type:'button',text:'Export donations CSV',on:{click:exportCsv}});fv.insertBefore(exportBtn,finFilter);
         // Confirmed donors thank-you actions
         var thanks=h('div');fv.appendChild(panel('Thank confirmed donors','Send a thank-you message through WhatsApp.',conf.length?table(['Donor','Amount','Purpose','Message'],conf.map(function(d){return [d.profiles&&d.profiles.full_name||'Donor',money(d.amount),d.purpose,thankLink(d)]})):h('div',{'class':'empty',text:'Confirmed donors will appear here.'})));
